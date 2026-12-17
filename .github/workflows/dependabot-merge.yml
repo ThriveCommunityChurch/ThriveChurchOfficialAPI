@@ -21,10 +21,22 @@ jobs:
           alert-lookup: true
           compat-lookup: true
 
+      - name: Mint org app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.AUTOMATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-vulnerability-alerts: write
+          permission-workflows: write
+
       - name: Check if security update and get severity
         id: check-severity
         env:
-          GH_TOKEN: ${{ secrets.MYTOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
           DEPENDENCY_NAME: ${{ steps.dependabot-metadata.outputs.dependency-names }}
@@ -76,7 +88,7 @@ jobs:
       - name: Close version update PRs
         if: steps.check-severity.outputs.is_security_update == 'false'
         env:
-          GH_TOKEN: ${{ secrets.MYTOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           echo "Closing version update PR #$PR_NUMBER (not a security update)"
@@ -87,7 +99,7 @@ jobs:
       - name: Close incompatible low/moderate severity security PRs
         if: steps.check-severity.outputs.is_security_update == 'true' && steps.check-severity.outputs.is_compatible == 'false' && (steps.check-severity.outputs.severity == 'low' || steps.check-severity.outputs.severity == 'medium')
         env:
-          GH_TOKEN: ${{ secrets.MYTOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           echo "Closing PR #$PR_NUMBER - ${{ steps.check-severity.outputs.severity }} severity with low compatibility (${{ steps.check-severity.outputs.compatibility_score }}%)"
@@ -98,7 +110,7 @@ jobs:
       - name: Comment on incompatible high/critical severity security PRs
         if: steps.check-severity.outputs.is_security_update == 'true' && steps.check-severity.outputs.is_compatible == 'false' && (steps.check-severity.outputs.severity == 'high' || steps.check-severity.outputs.severity == 'critical')
         env:
-          GH_TOKEN: ${{ secrets.MYTOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           echo "Skipping auto-merge for PR #$PR_NUMBER - Compatibility: ${{ steps.check-severity.outputs.compatibility_score }}%"
@@ -110,7 +122,7 @@ jobs:
         if: steps.check-severity.outputs.is_security_update == 'true' && steps.check-severity.outputs.is_compatible == 'true'
         uses: fastify/github-action-merge-dependabot@v3
         with:
-          github-token: ${{ secrets.MYTOKEN }}  # classic PAT
+          github-token: ${{ steps.app-token.outputs.token }}
           target: minor                         # allow minor version security updates
           approve-only: false                   # approve + merge
           merge-method: squash                  # squash commits
