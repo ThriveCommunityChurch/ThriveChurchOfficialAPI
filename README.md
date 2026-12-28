@@ -2,7 +2,7 @@
 This API is primarily used by the Thrive Church Official App for serving users with content for both the Bible and our recorded / live sermons.
 
 ## Stack
-- .NET 8
+- .NET 10
 - MongoDB
 - Redis (production caching)
 - [ESV API](https://api.esv.org/)
@@ -57,7 +57,7 @@ The API supports Docker-based debugging in Visual Studio, allowing you to debug 
 ### Prerequisites
 - Docker Desktop for Windows
 - Visual Studio with Docker support
-- .NET 8 SDK
+- .NET 10 SDK
 
 ### Quick Start
 
@@ -198,7 +198,7 @@ Configure these in the AWS App Runner console:
    - Update DNS records in Route 53
 
 ## Contributing
-The easiest way to get started is to use Docker debugging in Visual Studio (see Docker Development Setup above). Alternatively, you can run the API locally with .NET 8 SDK installed.
+The easiest way to get started is to use Docker debugging in Visual Studio (see Docker Development Setup above). Alternatively, you can run the API locally with .NET 10 SDK installed.
 
 You will need to make sure you have the following settings in your `AppSettings.json`. 
   1. `EsvApiKey` - If you wish to connect to the ESV Api, you will need to request an Auth Token from [the ESV API website](https://api.esv.org/). Simply include this token without "Token" for this setting.

@@ -28,9 +28,8 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 
 namespace ThriveChurchOfficialAPI
 {
@@ -40,18 +39,18 @@ namespace ThriveChurchOfficialAPI
     {
         public static void Main(string[] args)
         {
-            CreateWebHostBuilder(args).Build().Run();
+            CreateHostBuilder(args).Build().Run();
         }
 
-        public static IWebHostBuilder CreateWebHostBuilder(string[] args) =>
-            WebHost.CreateDefaultBuilder(args)
-                .UseKestrel(options => {
-                    // Listen on all interfaces for container deployment
-                    var port = int.Parse(Environment.GetEnvironmentVariable("PORT") ?? "8080");
-                    options.Listen(IPAddress.Any, port);
-                })
-                .UseStartup<Startup>();
-
+        public static IHostBuilder CreateHostBuilder(string[] args) =>
+            Host.CreateDefaultBuilder(args)
+                .ConfigureWebHostDefaults(webBuilder => webBuilder
+                    .UseKestrel(options => {
+                        // Listen on all interfaces for container deployment
+                        var port = int.Parse(Environment.GetEnvironmentVariable("PORT") ?? "8080");
+                        options.Listen(IPAddress.Any, port);
+                    })
+                    .UseStartup<Startup>());
     }
 
     #pragma warning restore CS1591
