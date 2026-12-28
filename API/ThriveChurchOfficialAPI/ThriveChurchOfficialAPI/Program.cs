@@ -24,11 +24,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Net;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.Hosting;
 
 namespace ThriveChurchOfficialAPI
@@ -37,6 +35,16 @@ namespace ThriveChurchOfficialAPI
 
     public static class Program
     {
+        // Defaults only: appsettings and environment variables (Logging__LogLevel__Microsoft) still win
+        private static readonly Dictionary<string, string> LoggingDefaults = new()
+        {
+            ["Logging:LogLevel:Default"] = "Information",
+            ["Logging:LogLevel:Microsoft"] = "Warning",
+            ["Logging:LogLevel:Microsoft.Hosting.Lifetime"] = "Information",
+            ["Logging:LogLevel:System"] = "Warning",
+            ["Logging:LogLevel:AspNetCoreRateLimit"] = "Warning"
+        };
+
         public static void Main(string[] args)
         {
             CreateHostBuilder(args).Build().Run();
@@ -44,6 +52,8 @@ namespace ThriveChurchOfficialAPI
 
         public static IHostBuilder CreateHostBuilder(string[] args) =>
             Host.CreateDefaultBuilder(args)
+                .ConfigureAppConfiguration(config =>
+                    config.Sources.Insert(0, new MemoryConfigurationSource { InitialData = LoggingDefaults }))
                 .ConfigureWebHostDefaults(webBuilder => webBuilder
                     .UseKestrel(options => {
                         // Listen on all interfaces for container deployment
