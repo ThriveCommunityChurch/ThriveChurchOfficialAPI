@@ -73,7 +73,8 @@ jobs:
           IMAGE_TAG="${DATE_TAG}.${{ steps.build-number.outputs.number }}"
 
           # Build the Docker image
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG ./API/ThriveChurchOfficialAPI
+          # No provenance attestation: one ECR entry per push, not three.
+          docker build --provenance=false -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG ./API/ThriveChurchOfficialAPI
 
           # Push the image
           docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
