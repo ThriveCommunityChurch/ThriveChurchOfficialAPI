@@ -2,13 +2,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Serilog;
-using Serilog.Core;
-using Serilog.Events;
 using StackExchange.Redis;
 using System;
 using System.Net;
-using System.Text;
 using ThriveChurchOfficialAPI.Core;
+using ThriveChurchOfficialAPI.Tests.Utilities;
 
 namespace ThriveChurchOfficialAPI.Tests.Services
 {
@@ -46,15 +44,6 @@ namespace ThriveChurchOfficialAPI.Tests.Services
             StringAssert.Contains(output.ToString(), "ReadFromCache for thrive:blogs: socket closed");
             StringAssert.Contains(output.ToString(), "RemoveFromCache for thrive:blogs: socket closed");
             Assert.IsFalse(output.ToString().Contains("query-secret"), output.ToString());
-        }
-
-        private sealed class CollectingSink : ILogEventSink
-        {
-            private readonly StringBuilder _lines = new();
-
-            public void Emit(LogEvent logEvent) => _lines.AppendLine(logEvent.RenderMessage().Replace("\"", ""));
-
-            public override string ToString() => _lines.ToString();
         }
     }
 }

@@ -178,6 +178,8 @@ namespace ThriveChurchOfficialAPI.Tests.Integration
         [DataRow("/api/health")]
         [DataRow("/api/health/live")]
         [DataRow("/api/health/ready")]
+        [DataRow("/health/")]
+        [DataRow("/api/health/live/")]
         public async Task HealthyHealthCheck_PrintsNothing(string path)
         {
             var (status, output) = await SendAsync(new HttpRequestMessage(HttpMethod.Get, path));

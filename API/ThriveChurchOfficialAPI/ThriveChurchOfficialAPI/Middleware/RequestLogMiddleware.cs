@@ -46,7 +46,7 @@ namespace ThriveChurchOfficialAPI.Middleware
             {
                 var status = context.Response.StatusCode;
 
-                if (status != StatusCodes.Status200OK || !HealthPaths.Contains(path))
+                if (status != StatusCodes.Status200OK || !HealthPaths.Contains(new PathString(path.Value?.TrimEnd('/'))))
                 {
                     // The user agent stays last: it is the only value that can contain spaces
                     Log.Information("{Method} {Path} {Status} {Elapsed:0.0}ms {Caller} \"{UserAgent}\"",
