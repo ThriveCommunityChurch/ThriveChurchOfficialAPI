@@ -59,7 +59,7 @@ namespace ThriveChurchOfficialAPI.Services
                 if (userResponse.HasErrors)
                 {
                     // Log internal details but return generic message
-                    _logger.LogError("Database error during login for username: {Username} - {Error}", request.Username, userResponse.ErrorMessage);
+                    _logger.LogDebug("Database error during login: {Error}", userResponse.ErrorMessage);
                     return new SystemResponse<LoginResponse>(true, AuthenticationMessages.LoginFailed);
                 }
 
@@ -74,7 +74,7 @@ namespace ThriveChurchOfficialAPI.Services
                 if (!user.IsActive)
                 {
                     // Return generic error message to prevent user enumeration
-                    _logger.LogError("Login attempt for inactive user: {UserId}", user.Id);
+                    _logger.LogDebug("Login attempt for inactive user: {UserId}", user.Id);
                     return new SystemResponse<LoginResponse>(true, AuthenticationMessages.LoginFailed);
                 }
 
@@ -82,7 +82,7 @@ namespace ThriveChurchOfficialAPI.Services
                 if (user.IsLockedOut)
                 {
                     // Return generic error message to prevent user enumeration
-                    _logger.LogError("Login attempt for locked out user: {UserId}, lockout ends: {LockoutEnd} UTC", user.Id, user.LockoutEnd);
+                    _logger.LogDebug("Login attempt for locked out user: {UserId}, lockout ends: {LockoutEnd} UTC", user.Id, user.LockoutEnd);
                     return new SystemResponse<LoginResponse>(true, AuthenticationMessages.LoginFailed);
                 }
 
@@ -90,7 +90,7 @@ namespace ThriveChurchOfficialAPI.Services
                 if (!ValidatePassword(user, request.Password))
                 {
                     // Log internal details and record failed attempt
-                    _logger.LogError("Invalid password attempt for user: {UserId}", user.Id);
+                    _logger.LogDebug("Invalid password attempt for user: {UserId}", user.Id);
                     await RecordFailedLoginAttemptAsync(user.Id);
                     return new SystemResponse<LoginResponse>(true, AuthenticationMessages.LoginFailed);
                 }
@@ -155,7 +155,7 @@ namespace ThriveChurchOfficialAPI.Services
                 if (refreshTokenResponse.HasErrors)
                 {
                     // Log internal details but return generic message
-                    _logger.LogError("Refresh token lookup failed: {Error}", refreshTokenResponse.ErrorMessage);
+                    _logger.LogDebug("Refresh token lookup failed: {Error}", refreshTokenResponse.ErrorMessage);
                     return new SystemResponse<LoginResponse>(true, AuthenticationMessages.RefreshTokenFailed);
                 }
 
@@ -166,20 +166,20 @@ namespace ThriveChurchOfficialAPI.Services
                 {
                     if (refreshToken.IsExpired)
                     {
-                        _logger.LogError("Expired refresh token used: {TokenId}", refreshToken.Id);
+                        _logger.LogDebug("Expired refresh token used: {TokenId}", refreshToken.Id);
                         return new SystemResponse<LoginResponse>(true, AuthenticationMessages.RefreshTokenFailed);
                     }
                     if (refreshToken.IsUsed)
                     {
-                        _logger.LogError("Already used refresh token attempted: {TokenId}", refreshToken.Id);
+                        _logger.LogDebug("Already used refresh token attempted: {TokenId}", refreshToken.Id);
                         return new SystemResponse<LoginResponse>(true, AuthenticationMessages.RefreshTokenFailed);
                     }
                     if (refreshToken.IsRevoked)
                     {
-                        _logger.LogError("Revoked refresh token attempted: {TokenId}", refreshToken.Id);
+                        _logger.LogDebug("Revoked refresh token attempted: {TokenId}", refreshToken.Id);
                         return new SystemResponse<LoginResponse>(true, AuthenticationMessages.RefreshTokenFailed);
                     }
-                    _logger.LogError("Invalid refresh token attempted: {TokenId}", refreshToken.Id);
+                    _logger.LogDebug("Invalid refresh token attempted: {TokenId}", refreshToken.Id);
                     return new SystemResponse<LoginResponse>(true, AuthenticationMessages.RefreshTokenFailed);
                 }
 
@@ -187,7 +187,7 @@ namespace ThriveChurchOfficialAPI.Services
                 var userResponse = await _userRepository.GetUserByIdAsync(refreshToken.UserId);
                 if (userResponse.HasErrors || userResponse.Result == null)
                 {
-                    _logger.LogError("User lookup failed for refresh token: {TokenId}, UserId: {UserId}", refreshToken.Id, refreshToken.UserId);
+                    _logger.LogDebug("User lookup failed for refresh token: {TokenId}, UserId: {UserId}", refreshToken.Id, refreshToken.UserId);
                     return new SystemResponse<LoginResponse>(true, AuthenticationMessages.RefreshTokenFailed);
                 }
 
@@ -196,14 +196,14 @@ namespace ThriveChurchOfficialAPI.Services
                 // Check if user is still active
                 if (!user.IsActive)
                 {
-                    _logger.LogError("Refresh token used for inactive user: {UserId}", user.Id);
+                    _logger.LogDebug("Refresh token used for inactive user: {UserId}", user.Id);
                     return new SystemResponse<LoginResponse>(true, AuthenticationMessages.RefreshTokenFailed);
                 }
 
                 // Check if user is locked out
                 if (user.IsLockedOut)
                 {
-                    _logger.LogError("Refresh token used for locked out user: {UserId}, lockout ends: {LockoutEnd}", user.Id, user.LockoutEnd);
+                    _logger.LogDebug("Refresh token used for locked out user: {UserId}, lockout ends: {LockoutEnd}", user.Id, user.LockoutEnd);
                     return new SystemResponse<LoginResponse>(true, AuthenticationMessages.RefreshTokenFailed);
                 }
 

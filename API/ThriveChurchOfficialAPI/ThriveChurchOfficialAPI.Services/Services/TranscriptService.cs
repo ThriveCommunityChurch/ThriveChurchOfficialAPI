@@ -91,7 +91,7 @@ namespace ThriveChurchOfficialAPI.Services
                     StudyGuide = MapStudyGuideToResponse(blob.StudyGuide)
                 };
 
-                Log.Information("Successfully retrieved transcript for message: {MessageId}", messageId);
+                Log.Debug("Successfully retrieved transcript for message: {MessageId}", messageId);
                 return new SystemResponse<TranscriptResponse>(transcript, "Success!");
             }
             catch (Azure.RequestFailedException ex)
@@ -144,7 +144,7 @@ namespace ThriveChurchOfficialAPI.Services
                 }
 
                 var response = MapNotesToResponse(blob.Notes);
-                Log.Information("Successfully retrieved sermon notes for message: {MessageId}", messageId);
+                Log.Debug("Successfully retrieved sermon notes for message: {MessageId}", messageId);
                 return new SystemResponse<SermonNotesResponse>(response, "Success!");
             }
             catch (Azure.RequestFailedException ex)
@@ -197,7 +197,7 @@ namespace ThriveChurchOfficialAPI.Services
                 }
 
                 var response = MapStudyGuideToResponse(blob.StudyGuide);
-                Log.Information("Successfully retrieved study guide for message: {MessageId}", messageId);
+                Log.Debug("Successfully retrieved study guide for message: {MessageId}", messageId);
                 return new SystemResponse<StudyGuideResponse>(response, "Success!");
             }
             catch (Azure.RequestFailedException ex)

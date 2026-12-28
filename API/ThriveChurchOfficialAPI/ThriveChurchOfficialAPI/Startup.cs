@@ -50,6 +50,7 @@ using System.Text.Json.Serialization;
 using StackExchange.Redis;
 using ThriveChurchOfficialAPI.Core;
 using ThriveChurchOfficialAPI.Core.System.ExceptionHandler;
+using ThriveChurchOfficialAPI.Middleware;
 using ThriveChurchOfficialAPI.Repositories;
 using ThriveChurchOfficialAPI.Services;
 
@@ -159,6 +160,7 @@ namespace ThriveChurchOfficialAPI
                         redisOptions.AbortOnConnectFail = false;
                         redisOptions.ConnectRetry = 3;
                         redisOptions.ConnectTimeout = 10000;
+                        redisOptions.IncludeDetailInExceptions = false; // the detail includes cache keys, which can hold search words
 
                         var redis = ConnectionMultiplexer.Connect(redisOptions);
 
@@ -297,10 +299,13 @@ namespace ThriveChurchOfficialAPI
 
             #region File Logging
 
+            const string outputTemplate = "{UtcTimestamp:yyyy-MM-ddTHH:mm:ss.fffZ} [{Level:u3}] {Message:lj}{NewLine}{Exception}";
+
+            // The file is capped so a flood of requests can't fill the container's disk
             Log.Logger = new LoggerConfiguration()
-            .MinimumLevel.Debug()
-            .WriteTo.Console()
-            .WriteTo.File("logs/logfile.log", rollingInterval: RollingInterval.Day)
+            .MinimumLevel.Information()
+            .WriteTo.Console(outputTemplate: outputTemplate)
+            .WriteTo.File("logs/logfile.log", outputTemplate: outputTemplate, rollingInterval: RollingInterval.Day, fileSizeLimitBytes: 50_000_000)
             .CreateLogger();
 
             #endregion
@@ -404,6 +409,9 @@ namespace ThriveChurchOfficialAPI
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
         {
+            // First, so it sees the final status and time of every request
+            app.UseMiddleware<RequestLogMiddleware>();
+
             // Enable response compression (must be early in pipeline)
             // Brotli/Gzip compression reduces JSON payload sizes by 60-80%
             app.UseResponseCompression();

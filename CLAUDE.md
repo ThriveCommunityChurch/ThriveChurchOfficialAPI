@@ -1,6 +1,6 @@
 # ThriveChurchOfficialAPI
 
-C#/.NET 8 backend. MongoDB (SermonSeries DB). Single source of truth for all sermon/config data.
+C#/.NET 10 backend. MongoDB (SermonSeries DB). Single source of truth for all sermon/config data.
 
 ## Commands
 

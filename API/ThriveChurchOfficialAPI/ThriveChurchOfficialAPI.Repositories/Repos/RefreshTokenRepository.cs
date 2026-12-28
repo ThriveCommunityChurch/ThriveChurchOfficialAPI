@@ -108,7 +108,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<RefreshToken>(true, $"Error creating refresh token: {ex.Message}");
+                return new SystemResponse<RefreshToken>(true, $"Error creating refresh token: {ex.Message}", ex);
             }
         }
 
@@ -138,7 +138,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<RefreshToken>(true, $"Error retrieving refresh token: {ex.Message}");
+                return new SystemResponse<RefreshToken>(true, $"Error retrieving refresh token: {ex.Message}", ex);
             }
         }
 
@@ -175,7 +175,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<RefreshToken>(true, $"Error marking token as used: {ex.Message}");
+                return new SystemResponse<RefreshToken>(true, $"Error marking token as used: {ex.Message}", ex);
             }
         }
 
@@ -212,7 +212,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<RefreshToken>(true, $"Error revoking token: {ex.Message}");
+                return new SystemResponse<RefreshToken>(true, $"Error revoking token: {ex.Message}", ex);
             }
         }
 
@@ -247,7 +247,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<int>(true, $"Error revoking user tokens: {ex.Message}");
+                return new SystemResponse<int>(true, $"Error revoking user tokens: {ex.Message}", ex);
             }
         }
 
@@ -266,7 +266,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<int>(true, $"Error cleaning up expired tokens: {ex.Message}");
+                return new SystemResponse<int>(true, $"Error cleaning up expired tokens: {ex.Message}", ex);
             }
         }
 
@@ -297,7 +297,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<RefreshToken[]>(true, $"Error retrieving active tokens: {ex.Message}");
+                return new SystemResponse<RefreshToken[]>(true, $"Error retrieving active tokens: {ex.Message}", ex);
             }
         }
     }

@@ -26,7 +26,7 @@ namespace ThriveChurchOfficialAPI.Core
 
             if (DidError)
             {
-                Log.Warning(string.Format(SystemMessages.BadRequestResponse, ErrorMsg));
+                Log.Debug(string.Format(SystemMessages.BadRequestResponse, ErrorMsg));
             }
         }
 
