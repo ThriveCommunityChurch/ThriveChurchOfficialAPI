@@ -2,13 +2,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Serilog;
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
-using System.IO.Pipelines;
-using System.Net;
-using System.Net.Mail;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace ThriveChurchOfficialAPI.Core.System.ExceptionHandler
@@ -44,7 +37,8 @@ namespace ThriveChurchOfficialAPI.Core.System.ExceptionHandler
             {
                 await _next(httpContext);
             }
-            catch (Exception ex)
+            // Once the response has started, let the server log the exception and close the connection
+            catch (Exception ex) when (!httpContext.Response.HasStarted)
             {
                 // create an exception Guid so we can look it up later in the logs
                 string exceptionId = Guid.NewGuid().ToString();
@@ -52,62 +46,8 @@ namespace ThriveChurchOfficialAPI.Core.System.ExceptionHandler
                 // log this as fatal in the logfile
                 Log.Fatal(string.Format(SystemMessages.ExceptionMessage, exceptionId, ex));
 
-                try
-                {
-                    if (ex.Message.Contains("IP", StringComparison.OrdinalIgnoreCase))
-                    {
-                        HttpRequest request = httpContext.Request;
-                        StringBuilder sb = new StringBuilder();
-
-                        sb.AppendLine("\nHeaders:");
-                        foreach (var header in request.Headers)
-                        {
-                            sb.AppendLine($"{header.Key} = {header.Value}");
-                        }
-
-                        sb.AppendLine("\nRequestInfo:");
-                        var protocolText = request.IsHttps ? "Https" : "Http";
-                        sb.AppendLine($"{protocolText} {request.Method} {request.Path}{request.QueryString}");
-
-                        sb.AppendLine("\nRequestBody:");
-                        sb.AppendLine(GetRequestBody(request));
-
-                        Log.Fatal($"Caller has invalid IP address. We gathered the following data. {sb}");
-                    }
-                }
-                catch (Exception e)
-                {
-                    // This only gets called when someone is trying to attack us via Log4j. But we don't run Apache.
-                    // so in the end this really isn't an exception for us.
-
-                    Log.Fatal(string.Format(SystemMessages.ExceptionMessage, exceptionId, e));
-                    Log.Fatal("ABOVE ERROR OCURRED WHEN ATTEMPTING TO READ INFO ON UNKNOWN CALLER.");
-                }
-
                 await HandleExceptionAsync(httpContext, exceptionId);
             }
-        }
-
-        private static string GetRequestBody(HttpRequest request)
-        {
-            var bodyStr = "";
-
-            // Allows using several time the stream in ASP.Net Core
-            request.EnableBuffering();
-
-            // Arguments: Stream, Encoding, detect encoding, buffer size 
-            // AND, the most important: keep stream opened
-            using (StreamReader reader
-                      = new StreamReader(request.Body, Encoding.UTF8, true, 1024, true))
-            {
-                bodyStr = reader.ReadToEndAsync().Result;
-            }
-
-            // Rewind, so the core is not lost when it looks the body for the request
-            request.Body.Position = 0;
-
-            // Do whatever work with bodyStr here
-            return bodyStr;
         }
 
         /// <summary>

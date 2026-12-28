@@ -1,4 +1,5 @@
 ﻿using Serilog;
+using System;
 
 namespace ThriveChurchOfficialAPI.Core
 {
@@ -18,14 +19,19 @@ namespace ThriveChurchOfficialAPI.Core
         /// </summary>
         /// <param name="DidError"></param>
         /// <param name="ErrorMsg"></param>
-        public SystemResponse(bool DidError, string ErrorMsg)
+        /// <param name="ex">The caught exception behind the error, if any. It is logged</param>
+        public SystemResponse(bool DidError, string ErrorMsg, Exception ex = null)
         {
             HasErrors = DidError;
             ErrorMessage = ErrorMsg;
 
-            if (DidError)
+            if (ex != null)
             {
-                Log.Error(string.Format(SystemMessages.BadRequestResponse, ErrorMsg));
+                Log.Error(ex, "Request failed on a caught exception");
+            }
+            else if (DidError)
+            {
+                Log.Debug(string.Format(SystemMessages.BadRequestResponse, ErrorMsg));
             }
         }
 

@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Configuration;
 using MongoDB.Driver;
 using Newtonsoft.Json;
+using Serilog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -65,6 +66,10 @@ namespace ThriveChurchOfficialAPI.Repositories
             {
                 var jsonString = await response.Content.ReadAsStringAsync();
                 passageAndInfo = JsonConvert.DeserializeObject<PassageTextInfo>(jsonString);
+            }
+            else
+            {
+                Log.Warning("ESV API request failed with status {Status}", (int)response.StatusCode);
             }
 
             return passageAndInfo;

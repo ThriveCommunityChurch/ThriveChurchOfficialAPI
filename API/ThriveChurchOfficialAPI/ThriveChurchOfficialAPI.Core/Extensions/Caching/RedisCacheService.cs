@@ -3,6 +3,7 @@ using Newtonsoft.Json;
 using Serilog;
 using StackExchange.Redis;
 using System;
+using System.Linq;
 
 namespace ThriveChurchOfficialAPI.Core
 {
@@ -98,12 +99,12 @@ namespace ThriveChurchOfficialAPI.Core
             }
             catch (RedisConnectionException ex)
             {
-                Log.Warning("Redis connection error in ReadFromCache for key {CacheKey}: {Message}", cacheKey, ex.Message);
+                Log.Warning("Redis connection error in ReadFromCache for {KeyGroup}: {Message}", KeyGroup(cacheKey), ex.Message);
                 return default;
             }
             catch (JsonException ex)
             {
-                Log.Warning("JSON deserialization error in ReadFromCache for key {CacheKey}: {Message}", cacheKey, ex.Message);
+                Log.Warning("JSON deserialization error in ReadFromCache for {KeyGroup}: {Message}", KeyGroup(cacheKey), ex.Message);
                 return default;
             }
         }
@@ -127,7 +128,7 @@ namespace ThriveChurchOfficialAPI.Core
             }
             catch (RedisConnectionException ex)
             {
-                Log.Warning("Redis connection error in InsertIntoCache for key {CacheKey}: {Message}", cacheKey, ex.Message);
+                Log.Warning("Redis connection error in InsertIntoCache for {KeyGroup}: {Message}", KeyGroup(cacheKey), ex.Message);
                 return item;
             }
         }
@@ -143,7 +144,7 @@ namespace ThriveChurchOfficialAPI.Core
             }
             catch (RedisConnectionException ex)
             {
-                Log.Warning("Redis connection error in RemoveFromCache for key {CacheKey}: {Message}", cacheKey, ex.Message);
+                Log.Warning("Redis connection error in RemoveFromCache for {KeyGroup}: {Message}", KeyGroup(cacheKey), ex.Message);
             }
         }
 
@@ -167,6 +168,10 @@ namespace ThriveChurchOfficialAPI.Core
                 Log.Warning("Redis connection error in RemoveByPattern for pattern {Pattern}: {Message}", pattern, ex.Message);
             }
         }
+
+        /// <summary>
+        /// "thrive:blogs" for "thrive:blogs:search:words". The rest of a key can hold what the caller searched for
+        /// </summary>
+        private static string KeyGroup(string cacheKey) => string.Join(':', cacheKey.Split(':').Take(2));
     }
 }
-

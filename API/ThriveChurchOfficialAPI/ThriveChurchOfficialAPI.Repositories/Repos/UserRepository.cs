@@ -73,7 +73,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<User>(true, $"Error finding user: {ex.Message}");
+                return new SystemResponse<User>(true, $"Error finding user: {ex.Message}", ex);
             }
         }
 
@@ -98,7 +98,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<User>(true, $"Error finding user by ID: {ex.Message}");
+                return new SystemResponse<User>(true, $"Error finding user by ID: {ex.Message}", ex);
             }
         }
 
@@ -125,7 +125,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<User>(true, $"Error creating user: {ex.Message}");
+                return new SystemResponse<User>(true, $"Error creating user: {ex.Message}", ex);
             }
         }
 
@@ -157,7 +157,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<User>(true, $"Error updating user: {ex.Message}");
+                return new SystemResponse<User>(true, $"Error updating user: {ex.Message}", ex);
             }
         }
 
@@ -182,7 +182,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<bool>(true, $"Error checking username: {ex.Message}");
+                return new SystemResponse<bool>(true, $"Error checking username: {ex.Message}", ex);
             }
         }
 
@@ -207,7 +207,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<bool>(true, $"Error checking email: {ex.Message}");
+                return new SystemResponse<bool>(true, $"Error checking email: {ex.Message}", ex);
             }
         }
 
@@ -243,7 +243,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<User>(true, $"Error recording failed login attempt: {ex.Message}");
+                return new SystemResponse<User>(true, $"Error recording failed login attempt: {ex.Message}", ex);
             }
         }
 
@@ -280,7 +280,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<User>(true, $"Error resetting failed login attempts: {ex.Message}");
+                return new SystemResponse<User>(true, $"Error resetting failed login attempts: {ex.Message}", ex);
             }
         }
 
@@ -317,7 +317,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<User>(true, $"Error locking out user: {ex.Message}");
+                return new SystemResponse<User>(true, $"Error locking out user: {ex.Message}", ex);
             }
         }
 
@@ -354,7 +354,7 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
             catch (Exception ex)
             {
-                return new SystemResponse<User>(true, $"Error unlocking user: {ex.Message}");
+                return new SystemResponse<User>(true, $"Error unlocking user: {ex.Message}", ex);
             }
         }
     }
