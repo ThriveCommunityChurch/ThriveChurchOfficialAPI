@@ -25,14 +25,6 @@ namespace ThriveChurchOfficialAPI.Repositories
 
         Task<SystemResponse<SermonSeries>> GetSermonSeriesForId(string SeriesId);
 
-        Task<LiveSermons> GetLiveSermons();
-
-        Task<LiveSermons> GoLive(LiveSermonsUpdateRequest request);
-
-        Task<SystemResponse<LiveSermons>> UpdateLiveSermons(LiveSermons request);
-
-        Task<SystemResponse<LiveSermons>> UpdateLiveSermonsInactive(DateTime? nextLive = null);
-
         Task<SystemResponse<SermonSeries>> UpdateSermonSeries(SermonSeries request);
 
         /// <summary>

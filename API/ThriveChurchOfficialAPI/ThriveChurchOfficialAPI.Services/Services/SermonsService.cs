@@ -6,14 +6,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
-using System.Threading;
 using System.Threading.Tasks;
 using ThriveChurchOfficialAPI.Core;
 using ThriveChurchOfficialAPI.Repositories;
 
 namespace ThriveChurchOfficialAPI.Services
 {
-    public class SermonsService : BaseService, ISermonsService, IDisposable
+    public class SermonsService : BaseService, ISermonsService
     {
         private readonly ISermonsRepository _sermonsRepository;
         private readonly IMessagesRepository _messagesRepository;
@@ -21,7 +20,6 @@ namespace ThriveChurchOfficialAPI.Services
         private readonly IS3Repository _s3Repository;
         private readonly IPodcastLambdaService _podcastLambdaService;
         private readonly IPodcastMessagesRepository _podcastMessagesRepository;
-        private Timer _timer;
 
         // Cache TTLs
         private static readonly TimeSpan StandardCacheTTL = TimeSpan.FromHours(24);
@@ -566,223 +564,6 @@ namespace ThriveChurchOfficialAPI.Services
 
             return new SystemResponse<SermonSeries>(response, "Success!");
         }
-
-        #region Live
-
-        /// <summary>
-        /// Updates the LiveSermon to be a special event
-        /// </summary>
-        /// <param name="request"></param>
-        /// <returns></returns>
-        public async Task<SystemResponse<LiveStreamingResponse>> UpdateLiveForSpecialEvents(LiveSermonsSpecialEventUpdateRequest request)
-        {
-            // validate the request
-            var validationResponse = request.ValidateRequest();
-            if (validationResponse.HasErrors)
-            {
-                return new SystemResponse<LiveStreamingResponse>(true, validationResponse.ErrorMessage);
-            }
-
-            // Update this object for the requested fields
-            var updated = new LiveSermons
-            {
-                ExpirationTime = request.SpecialEventTimes.End ?? new DateTime(1990, 01, 01, 11, 20, 0, 0),
-                IsLive = true,
-                LastUpdated = DateTime.UtcNow,
-                SpecialEventTimes = request.SpecialEventTimes
-            };
-
-            var updateLiveSermonsResponse = await _sermonsRepository.UpdateLiveSermons(updated);
-            if (updateLiveSermonsResponse.HasErrors)
-            {
-                return new SystemResponse<LiveStreamingResponse>(true, updateLiveSermonsResponse.ErrorMessage);
-            }
-
-            var liveResponse = updateLiveSermonsResponse.Result;
-
-            var response = new LiveStreamingResponse
-            {
-                ExpirationTime = liveResponse.ExpirationTime.ToUniversalTime(),
-                IsLive = liveResponse.IsLive,
-                IsSpecialEvent = true,
-                SpecialEventTimes = request.SpecialEventTimes
-            };
-
-            // we are updating this so we should watch for when it expires, when it does we will need to update Mongo
-            DetermineIfStreamIsInactive();
-
-            return new SystemResponse<LiveStreamingResponse>(response, "Success!");
-        }
-
-        /// <summary>
-        /// Returns info about an acive stream
-        /// </summary>
-        /// <returns></returns>
-        public async Task<LiveSermonsPollingResponse> PollForLiveEventData()
-        {
-            // Note: Live sermons feature is deprecated but keeping for backwards compatibility
-            var cacheKey = "thrive:sermons:live";
-
-            // check the cache first -> read in one operation to avoid race conditions
-            var liveSermons = _cache.ReadFromCache<LiveSermons>(cacheKey);
-            if (liveSermons == null)
-            {
-                // Key not in cache, so get data.
-                liveSermons = await _sermonsRepository.GetLiveSermons();
-
-                // Save data in cache.
-                _cache.InsertIntoCache(cacheKey, liveSermons, StandardCacheTTL);
-            }
-
-            // if we are not live then we should remove the timer and stop looking
-            if (liveSermons == null || !liveSermons.IsLive)
-            {
-                if (_timer != null)
-                {
-                    Dispose();
-                }
-
-                var pastTimeResponse = new LiveSermonsPollingResponse
-                {
-                    IsLive = false
-                    // we cannot set the ExpireTime because it will have been null here
-                };
-
-                return pastTimeResponse;
-            }
-
-            // generate response
-            var response = new LiveSermonsPollingResponse
-            {
-                IsLive = liveSermons.IsLive,
-                StreamExpirationTime = liveSermons.ExpirationTime.ToUniversalTime()
-            };
-
-            return response;
-        }
-
-        /// <summary>
-        /// Async function that will determine if the stream is currently active
-        /// (Every 10 seconds, check the cache)
-        /// </summary>
-        /// <returns></returns>
-        private void DetermineIfStreamIsInactive()
-        {
-            // we'll look every 15 seconds to see if the stream has expired
-            _timer = new Timer(CheckStreamingStatus, null, TimeSpan.Zero, TimeSpan.FromSeconds(15));
-        }
-
-        /// <summary>
-        /// Fire and forget this
-        /// </summary>
-        /// <param name="state"></param>
-        private async void CheckStreamingStatus(object state)
-        {
-            // look in mongo or cache this response until the time in the DB is finished
-            // we just need to make sure we update the value in the database automaticaly when this is past the expiration time
-            var pollingResponse = await PollForLiveEventData();
-
-            // IT's now later than what the time is in the database
-            if (DateTime.UtcNow.TimeOfDay > pollingResponse.StreamExpirationTime.ToUniversalTime().TimeOfDay)
-            {
-                // update mongo to reflect that the sermon is inactive
-                await _sermonsRepository.UpdateLiveSermonsInactive();
-
-                // when it's done kill the timer
-                Dispose();
-            }
-        }
-
-        /// <summary>
-        /// Reset the LiveSermons object back to it's origional state & stop async timer
-        /// </summary>
-        /// <returns></returns>
-        public async Task<SystemResponse<LiveSermons>> UpdateLiveSermonsInactive()
-        {
-            var liveStreamCompletedResponse = await _sermonsRepository.UpdateLiveSermonsInactive();
-
-            // we want to stop all async tasks because this will for sure lead to a memory leak
-            if (_timer != null)
-            {
-                Dispose();
-            }
-
-            return liveStreamCompletedResponse;
-        }
-
-        public void Dispose()
-        {
-            // if the timer has been initialized, dispose of it
-            if (_timer != null)
-            {
-                _timer.Dispose();
-            }
-        }
-
-        /// <summary>
-        /// returns a list of all Passage Objets
-        /// </summary>
-        public async Task<LiveStreamingResponse> GetLiveSermons()
-        {
-            var getLiveSermonsResponse = await _sermonsRepository.GetLiveSermons();
-
-            // we are not streaming so there's no need to include anything
-            var response = new LiveStreamingResponse
-            {
-                IsLive = false,
-                ExpirationTime = getLiveSermonsResponse.ExpirationTime
-            };
-
-            // if we are currently streaming then we will need to add the slug to the middle of the Facebook link
-            if (getLiveSermonsResponse.IsLive)
-            {
-                // do the business logic here friend
-                response.IsLive = true;
-                response.IsSpecialEvent = getLiveSermonsResponse.SpecialEventTimes != null;
-                response.SpecialEventTimes = getLiveSermonsResponse.SpecialEventTimes ?? null;
-            }
-            else
-            {
-                response.NextLive = getLiveSermonsResponse.NextLive;
-            }
-
-            return response;
-        }
-
-        /// <summary>
-        /// Update the LiveSermons object
-        /// </summary>
-        /// <param name="request"></param>
-        /// <returns></returns>
-        public async Task<SystemResponse<LiveStreamingResponse>> GoLive(LiveSermonsUpdateRequest request)
-        {
-            // validate the request
-            var validRequest = LiveSermonsUpdateRequest.ValidateRequest(request);
-            if (validRequest.HasErrors)
-            {
-                // an error ocurred here
-                return new SystemResponse<LiveStreamingResponse>(true, validRequest.ErrorMessage);
-            }
-
-            var updateLiveSermonsResponse = await _sermonsRepository.GoLive(request);
-            if (updateLiveSermonsResponse == null)
-            {
-                return new SystemResponse<LiveStreamingResponse>(true, string.Join(SystemMessages.UnableToFind, "LiveSermon"));
-            }
-
-            // times have already been converted to UTC
-            var response = new LiveStreamingResponse
-            {
-                ExpirationTime = updateLiveSermonsResponse.ExpirationTime,
-                IsLive = updateLiveSermonsResponse.IsLive,
-                IsSpecialEvent = updateLiveSermonsResponse.SpecialEventTimes != null,
-                SpecialEventTimes = updateLiveSermonsResponse.SpecialEventTimes ?? null
-            };
-
-            return new SystemResponse<LiveStreamingResponse>(response, "Success!");
-        }
-
-        #endregion
 
         /// <summary>
         /// Updates the playcount for a sermon message
