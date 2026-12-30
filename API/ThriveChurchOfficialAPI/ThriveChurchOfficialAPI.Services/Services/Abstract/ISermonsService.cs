@@ -21,31 +21,6 @@ namespace ThriveChurchOfficialAPI.Services
         Task<SystemResponse<SermonSeriesResponse>> CreateNewSermonSeries(CreateSermonSeriesRequest request);
 
         /// <summary>
-        /// Return the information about a live sermon going on now - if it's live
-        /// </summary>
-        /// <returns></returns>
-        Task<LiveStreamingResponse> GetLiveSermons();
-
-        /// <summary>
-        /// Updates the LiveSermons Object and updates mongo
-        /// </summary>
-        /// <returns></returns>
-        Task<SystemResponse<LiveStreamingResponse>> GoLive(LiveSermonsUpdateRequest request);
-
-        /// <summary>
-        /// Updates the LiveSermon for a special event
-        /// </summary>
-        /// <param name="request"></param>
-        /// <returns></returns>
-        Task<SystemResponse<LiveStreamingResponse>> UpdateLiveForSpecialEvents(LiveSermonsSpecialEventUpdateRequest request);
-
-        /// <summary>
-        /// Return information about a currently active stream
-        /// </summary>
-        /// <returns></returns>
-        Task<LiveSermonsPollingResponse> PollForLiveEventData();
-
-        /// <summary>
         /// Updates a sermon series
         /// </summary>
         /// <param name="request"></param>
@@ -66,12 +41,6 @@ namespace ThriveChurchOfficialAPI.Services
         /// <param name="highResImg"></param>
         /// <returns></returns>
         Task<SystemResponse<SermonsSummaryPagedResponse>> GetPagedSermons(int pageNumber, bool highResImg = false);
-
-        /// <summary>
-        /// Reset the LiveSermons object back to it's origional state & stop async timer
-        /// </summary>
-        /// <returns></returns>
-        Task<SystemResponse<LiveSermons>> UpdateLiveSermonsInactive();
 
         /// <summary>
         /// Updates a sermon series to add a list of sermon messages

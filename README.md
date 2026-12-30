@@ -28,7 +28,7 @@ The API uses a dual-layer caching strategy optimized for different environments:
 
 | Cache Type | Duration | Use Case |
 |------------|----------|----------|
-| **Standard Cache** | 30 seconds | Frequently changing data (live sermon status) |
+| **Standard Cache** | 24 hours | Paged sermon lists |
 | **Persistent Cache** | 7 days | Stable data (sermon series, messages) |
 
 ### Automatic Fallback
@@ -37,9 +37,6 @@ In production, if Redis is unavailable or the connection fails, the API automati
 ### Configuration
 - **Development**: No additional configuration needed (uses in-memory cache)
 - **Production**: Set `RedisConnectionString` environment variable (see Environment Variables section)
-
-### LiveSermon Polling
-If you wish to poll this API for whether or not the `LiveSermon` object is still active, the response will contain the Expiration Time (in **UTC**) for the `LiveSermon` object. Using this you will be able to gauge how much longer the stream will be active, preventing the need to poll the route in a loop.
 
 ## Response Compression
 
