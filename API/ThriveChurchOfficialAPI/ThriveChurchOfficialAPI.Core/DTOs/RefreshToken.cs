@@ -1,3 +1,4 @@
+using MongoDB.Bson.Serialization.Attributes;
 using System;
 
 namespace ThriveChurchOfficialAPI.Core
@@ -31,6 +32,13 @@ namespace ThriveChurchOfficialAPI.Core
         /// Whether this refresh token has been revoked
         /// </summary>
         public bool IsRevoked { get; set; } = false;
+
+        /// <summary>
+        /// Whether the session it belongs to passed two-factor login. Only stored when true,
+        /// so older API versions can still read every other token
+        /// </summary>
+        [BsonIgnoreIfDefault]
+        public bool PassedMfa { get; set; } = false;
 
         /// <summary>
         /// When this refresh token was created

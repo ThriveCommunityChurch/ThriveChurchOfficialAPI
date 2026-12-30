@@ -16,7 +16,7 @@ namespace ThriveChurchOfficialAPI.Services
         /// <summary>
         /// Make a new secret to scan. Nothing is stored until <see cref="EnableAsync"/>
         /// </summary>
-        MfaSetupResponse CreateSetup(string username);
+        SystemResponse<MfaSetupResponse> CreateSetup(string username);
 
         /// <summary>
         /// Turn it on, once a code proves the app has the secret. Returns the recovery codes

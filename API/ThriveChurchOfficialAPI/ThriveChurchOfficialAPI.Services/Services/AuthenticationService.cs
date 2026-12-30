@@ -124,8 +124,10 @@ namespace ThriveChurchOfficialAPI.Services
                 {
                     if (string.IsNullOrWhiteSpace(request.Code) || string.IsNullOrWhiteSpace(request.MfaSetupSecret))
                     {
-                        var setup = new LoginResponse { MfaSetup = _mfaService.CreateSetup(user.Username) };
-                        return new SystemResponse<LoginResponse>(setup, AuthenticationMessages.MfaSetupNeeded);
+                        var setup = _mfaService.CreateSetup(user.Username);
+                        return setup.HasErrors
+                            ? new SystemResponse<LoginResponse>(true, setup.ErrorMessage)
+                            : new SystemResponse<LoginResponse>(new LoginResponse { MfaSetup = setup.Result }, AuthenticationMessages.MfaSetupNeeded);
                     }
 
                     var enabled = await _mfaService.EnableAsync(user.Id, request.MfaSetupSecret, request.Code);
@@ -145,7 +147,7 @@ namespace ThriveChurchOfficialAPI.Services
                     return await StartSessionAfterEnableAsync(webRequest, user, recoveryCodes);
                 }
 
-                var session = await CreateSessionAsync(webRequest, user);
+                var session = await CreateSessionAsync(webRequest, user, passedMfa: mfa.Result.Enabled);
                 return session == null
                     ? new SystemResponse<LoginResponse>(true, AuthenticationMessages.LoginFailed)
                     : new SystemResponse<LoginResponse>(session, AuthenticationMessages.LoginSuccessful);
@@ -229,9 +231,9 @@ namespace ThriveChurchOfficialAPI.Services
                     return new SystemResponse<LoginResponse>(true, AuthenticationMessages.RefreshTokenFailed);
                 }
 
-                // Once two-factor login is required, sessions from before it have to sign in again
+                // Once two-factor login is on or required, a session that never passed it has to sign in again
                 var mfa = await _mfaService.GetStatusAsync(user.Id);
-                if (mfa.HasErrors || (mfa.Result.Required && !mfa.Result.Enabled))
+                if (mfa.HasErrors || (mfa.Result.Enabled ? !refreshToken.PassedMfa : mfa.Result.Required))
                 {
                     _logger.LogDebug("Refresh token refused by the two-factor check for user: {UserId}", user.Id);
                     return new SystemResponse<LoginResponse>(true, AuthenticationMessages.RefreshTokenFailed);
@@ -240,7 +242,7 @@ namespace ThriveChurchOfficialAPI.Services
                 // Mark the old refresh token as used
                 await _refreshTokenRepository.MarkTokenAsUsedAsync(refreshToken.Id);
 
-                var session = await CreateSessionAsync(webRequest, user);
+                var session = await CreateSessionAsync(webRequest, user, refreshToken.PassedMfa);
                 return session == null
                     ? new SystemResponse<LoginResponse>(true, AuthenticationMessages.RefreshTokenFailed)
                     : new SystemResponse<LoginResponse>(session, AuthenticationMessages.TokenRefreshSuccessful);
@@ -257,7 +259,7 @@ namespace ThriveChurchOfficialAPI.Services
         /// </summary>
         /// <param name="userId">The signed-in user</param>
         /// <param name="request">The setup secret and a code from the app</param>
-        /// <returns>Recovery codes and a new session. The user's other sessions end</returns>
+        /// <returns>Recovery codes and a new session. The user's other sessions can't be renewed</returns>
         public async Task<SystemResponse<LoginResponse>> EnableMfaAsync(HttpContext webRequest, string userId, EnableMfaRequest request)
         {
             try
@@ -284,7 +286,7 @@ namespace ThriveChurchOfficialAPI.Services
         }
 
         /// <summary>
-        /// End every session that started with only a password, then start a new one.
+        /// Stop every earlier session from being renewed, then start a new one.
         /// The recovery codes are always returned, because this is the only chance to read them
         /// </summary>
         private async Task<SystemResponse<LoginResponse>> StartSessionAfterEnableAsync(HttpContext webRequest, User user, string[] recoveryCodes)
@@ -296,10 +298,11 @@ namespace ThriveChurchOfficialAPI.Services
                 var revoked = await _refreshTokenRepository.RevokeAllUserTokensAsync(user.Id, GetClientIpAddress(webRequest));
                 if (revoked.HasErrors)
                 {
-                    _logger.LogError("Could not end the older sessions of user: {UserId}", user.Id);
+                    // Refresh still refuses them, because they never passed two-factor login
+                    _logger.LogError("Could not revoke the older sessions of user: {UserId}", user.Id);
                 }
 
-                response = await CreateSessionAsync(webRequest, user) ?? response;
+                response = await CreateSessionAsync(webRequest, user, passedMfa: true) ?? response;
             }
             catch (Exception ex)
             {
@@ -314,7 +317,7 @@ namespace ThriveChurchOfficialAPI.Services
         /// Create the tokens for a new session
         /// </summary>
         /// <returns>The tokens, or null if the refresh token couldn't be stored</returns>
-        private async Task<LoginResponse> CreateSessionAsync(HttpContext webRequest, User user)
+        private async Task<LoginResponse> CreateSessionAsync(HttpContext webRequest, User user, bool passedMfa)
         {
             var session = new LoginResponse
             {
@@ -328,7 +331,8 @@ namespace ThriveChurchOfficialAPI.Services
                 Token = session.RefreshToken,
                 UserId = user.Id,
                 ExpiresAt = DateTime.UtcNow.AddDays(7), // 7 days for refresh token
-                CreatedByIp = GetClientIpAddress(webRequest)
+                CreatedByIp = GetClientIpAddress(webRequest),
+                PassedMfa = passedMfa
             });
 
             if (stored.HasErrors)

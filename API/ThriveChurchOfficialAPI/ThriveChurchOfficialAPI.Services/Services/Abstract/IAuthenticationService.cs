@@ -28,7 +28,7 @@ namespace ThriveChurchOfficialAPI.Services
         /// </summary>
         /// <param name="userId">The signed-in user</param>
         /// <param name="request">The setup secret and a code from the app</param>
-        /// <returns>Recovery codes and a new session. The user's other sessions end</returns>
+        /// <returns>Recovery codes and a new session. The user's other sessions can't be renewed</returns>
         Task<SystemResponse<LoginResponse>> EnableMfaAsync(HttpContext webRequest, string userId, EnableMfaRequest request);
 
         /// <summary>

@@ -20,9 +20,9 @@ namespace ThriveChurchOfficialAPI.Repositories
         Task<SystemResponse<bool>> AddAsync(UserMfa mfa);
 
         /// <summary>
-        /// Turn it off for a user
+        /// Turn it off for a user, and erase the secret and codes
         /// </summary>
-        Task<SystemResponse<bool>> DeleteAsync(string userId);
+        Task<SystemResponse<bool>> TurnOffAsync(string userId);
 
         /// <summary>
         /// Count an app code before it's checked, so parallel guesses can't slip past the limit.
@@ -39,6 +39,12 @@ namespace ThriveChurchOfficialAPI.Repositories
         /// Spend a recovery code. The result is false when it isn't one of the user's unused codes
         /// </summary>
         Task<SystemResponse<bool>> UseRecoveryCodeAsync(string userId, string hash);
+
+        /// <summary>
+        /// Spend a recovery code and replace them all in one step, so a failure can't cost the user their last code.
+        /// The result is false when it isn't one of the user's unused codes
+        /// </summary>
+        Task<SystemResponse<bool>> UseRecoveryCodeForNewOnesAsync(string userId, string hash, string[] newHashes);
 
         /// <summary>
         /// Replace all recovery codes. The result is false when two-factor login is off

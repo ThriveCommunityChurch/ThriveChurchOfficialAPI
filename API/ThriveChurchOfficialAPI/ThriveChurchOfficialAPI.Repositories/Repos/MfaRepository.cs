@@ -37,14 +37,16 @@ namespace ThriveChurchOfficialAPI.Repositories
 
         /// <inheritdoc />
         public Task<SystemResponse<UserMfa>> GetAsync(string userId) =>
-            RunAsync(async () => await _users.Find(ForUser(userId)).FirstOrDefaultAsync());
+            RunAsync(async () => await _users.Find(IfOn(userId)).FirstOrDefaultAsync());
 
         /// <inheritdoc />
         public Task<SystemResponse<bool>> AddAsync(UserMfa mfa) => RunAsync(async () =>
         {
             try
             {
-                await _users.InsertOneAsync(mfa);
+                // Replaces one that is off. While one is on this tries to insert, and the ID is taken
+                await _users.ReplaceOneAsync(
+                    m => m.UserId == mfa.UserId && !m.IsActive, mfa, new ReplaceOptions { IsUpsert = true });
                 return true;
             }
             catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
@@ -53,10 +55,17 @@ namespace ThriveChurchOfficialAPI.Repositories
             }
         });
 
-        // Really deleted, not IsActive = false: an unused secret shouldn't be kept
         /// <inheritdoc />
-        public Task<SystemResponse<bool>> DeleteAsync(string userId) =>
-            RunAsync(async () => (await _users.DeleteOneAsync(ForUser(userId))).DeletedCount == 1);
+        public Task<SystemResponse<bool>> TurnOffAsync(string userId) => RunAsync(async () =>
+        {
+            var result = await _users.UpdateOneAsync(IfOn(userId),
+                Builders<UserMfa>.Update
+                    .Set(m => m.IsActive, false)
+                    .Set(m => m.EncryptedSecret, null)
+                    .Set(m => m.RecoveryCodeHashes, Array.Empty<string>()));
+
+            return result.MatchedCount == 1;
+        });
 
         /// <inheritdoc />
         public Task<SystemResponse<DateTime?>> CountCodeTryAsync(string userId) => RunAsync<DateTime?>(async () =>
@@ -65,19 +74,19 @@ namespace ThriveChurchOfficialAPI.Repositories
             var filter = Builders<UserMfa>.Filter;
 
             var counted = await _users.FindOneAndUpdateAsync(
-                ForUser(userId) & filter.Lt(m => m.CodeTries, MaxCodeTries)
+                IfOn(userId) & filter.Lt(m => m.CodeTries, MaxCodeTries)
                     & (filter.Eq(m => m.CodesLockedUntil, null) | filter.Lte(m => m.CodesLockedUntil, now)),
                 Builders<UserMfa>.Update.Inc(m => m.CodeTries, 1),
                 new FindOneAndUpdateOptions<UserMfa> { ReturnDocument = ReturnDocument.After });
 
-            var mfa = counted ?? await _users.Find(ForUser(userId)).FirstAsync();
+            var mfa = counted ?? await _users.Find(IfOn(userId)).FirstAsync();
             var lockedUntil = mfa.CodesLockedUntil > now ? mfa.CodesLockedUntil.Value : now + LockFor(mfa.CodeLocks);
 
             // The last try is still checked, and an accepted code lifts this lock again
             if (mfa.CodeTries >= MaxCodeTries)
             {
                 await _users.UpdateOneAsync(
-                    ForUser(userId) & filter.Gte(m => m.CodeTries, MaxCodeTries),
+                    IfOn(userId) & filter.Gte(m => m.CodeTries, MaxCodeTries),
                     Builders<UserMfa>.Update
                         .Set(m => m.CodeTries, 0)
                         .Set(m => m.CodesLockedUntil, lockedUntil)
@@ -91,7 +100,7 @@ namespace ThriveChurchOfficialAPI.Repositories
         public Task<SystemResponse<bool>> UseStepAsync(string userId, long step) => RunAsync(async () =>
         {
             var result = await _users.UpdateOneAsync(
-                ForUser(userId) & Builders<UserMfa>.Filter.Lt(m => m.LastStep, step),
+                IfOn(userId) & Builders<UserMfa>.Filter.Lt(m => m.LastStep, step),
                 ClearLimits().Set(m => m.LastStep, step));
 
             return result.MatchedCount == 1;
@@ -101,8 +110,18 @@ namespace ThriveChurchOfficialAPI.Repositories
         public Task<SystemResponse<bool>> UseRecoveryCodeAsync(string userId, string hash) => RunAsync(async () =>
         {
             var result = await _users.UpdateOneAsync(
-                ForUser(userId) & Builders<UserMfa>.Filter.AnyEq(m => m.RecoveryCodeHashes, hash),
+                IfOn(userId) & Builders<UserMfa>.Filter.AnyEq(m => m.RecoveryCodeHashes, hash),
                 ClearLimits().Pull(m => m.RecoveryCodeHashes, hash));
+
+            return result.MatchedCount == 1;
+        });
+
+        /// <inheritdoc />
+        public Task<SystemResponse<bool>> UseRecoveryCodeForNewOnesAsync(string userId, string hash, string[] newHashes) => RunAsync(async () =>
+        {
+            var result = await _users.UpdateOneAsync(
+                IfOn(userId) & Builders<UserMfa>.Filter.AnyEq(m => m.RecoveryCodeHashes, hash),
+                ClearLimits().Set(m => m.RecoveryCodeHashes, newHashes));
 
             return result.MatchedCount == 1;
         });
@@ -110,7 +129,7 @@ namespace ThriveChurchOfficialAPI.Repositories
         /// <inheritdoc />
         public Task<SystemResponse<bool>> ReplaceRecoveryCodesAsync(string userId, string[] hashes) => RunAsync(async () =>
         {
-            var result = await _users.UpdateOneAsync(ForUser(userId),
+            var result = await _users.UpdateOneAsync(IfOn(userId),
                 Builders<UserMfa>.Update.Set(m => m.RecoveryCodeHashes, hashes));
 
             return result.MatchedCount == 1;
@@ -131,8 +150,8 @@ namespace ThriveChurchOfficialAPI.Repositories
             return required;
         });
 
-        private static FilterDefinition<UserMfa> ForUser(string userId) =>
-            Builders<UserMfa>.Filter.Eq(m => m.UserId, userId);
+        private static FilterDefinition<UserMfa> IfOn(string userId) =>
+            Builders<UserMfa>.Filter.Eq(m => m.UserId, userId) & Builders<UserMfa>.Filter.Eq(m => m.IsActive, true);
 
         private static UpdateDefinition<UserMfa> ClearLimits() =>
             Builders<UserMfa>.Update

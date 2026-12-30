@@ -38,7 +38,7 @@ namespace ThriveChurchOfficialAPI.Tests.Services
         // Setup spends the previous step, so the current code can still be used
         private async Task<(string Secret, string[] RecoveryCodes)> EnableAsync()
         {
-            var secret = _service.CreateSetup("someone").Secret;
+            var secret = _service.CreateSetup("someone").Result.Secret;
             var enabled = await _service.EnableAsync(UserId, secret, AppCode(secret, -1));
             Assert.IsFalse(enabled.HasErrors, enabled.ErrorMessage);
             return (secret, enabled.Result);
@@ -47,8 +47,8 @@ namespace ThriveChurchOfficialAPI.Tests.Services
         [TestMethod]
         public void CreateSetup_ReturnsANewSecretAndAPng()
         {
-            var first = _service.CreateSetup("some one@example.com");
-            var second = _service.CreateSetup("some one@example.com");
+            var first = _service.CreateSetup("some one@example.com").Result;
+            var second = _service.CreateSetup("some one@example.com").Result;
 
             Assert.AreEqual(20, Base32Encoding.ToBytes(first.Secret).Length);
             Assert.AreNotEqual(first.Secret, second.Secret);
@@ -83,7 +83,7 @@ namespace ThriveChurchOfficialAPI.Tests.Services
         [TestMethod]
         public async Task Enable_WrongCode_StoresNothing()
         {
-            var secret = _service.CreateSetup("someone").Secret;
+            var secret = _service.CreateSetup("someone").Result.Secret;
 
             var result = await _service.EnableAsync(UserId, secret, AppCode(secret, 20));
 
@@ -96,7 +96,7 @@ namespace ThriveChurchOfficialAPI.Tests.Services
         {
             await EnableAsync();
             var stored = _repository.Users[UserId];
-            var secret = _service.CreateSetup("someone").Secret;
+            var secret = _service.CreateSetup("someone").Result.Secret;
 
             var result = await _service.EnableAsync(UserId, secret, AppCode(secret));
 
@@ -224,6 +224,27 @@ namespace ThriveChurchOfficialAPI.Tests.Services
             Assert.AreEqual(10, replaced.Result.Length);
             Assert.IsTrue((await _service.CheckCodeAsync(UserId, old[0])).HasErrors);
             Assert.IsFalse((await _service.CheckCodeAsync(UserId, replaced.Result[0])).HasErrors);
+        }
+
+        [TestMethod]
+        public async Task ReplaceRecoveryCodes_WithARecoveryCode_KeepsItWhenSavingFails()
+        {
+            var (_, old) = await EnableAsync();
+
+            _repository.ReplaceFails = true;
+            Assert.AreEqual(AuthenticationMessages.MfaUnavailable, (await _service.ReplaceRecoveryCodesAsync(UserId, old[0])).ErrorMessage);
+            Assert.AreEqual(10, _repository.Users[UserId].RecoveryCodeHashes.Length);
+
+            _repository.ReplaceFails = false;
+            var replaced = await _service.ReplaceRecoveryCodesAsync(UserId, old[0]);
+            Assert.AreEqual(10, replaced.Result.Length);
+            Assert.AreEqual(AuthenticationMessages.MfaWrongCode, (await _service.ReplaceRecoveryCodesAsync(UserId, old[1])).ErrorMessage);
+        }
+
+        [TestMethod]
+        public async Task ReplaceRecoveryCodes_Off_IsRefused()
+        {
+            Assert.AreEqual(AuthenticationMessages.MfaOff, (await _service.ReplaceRecoveryCodesAsync(UserId, "AAAA-AAAA-AAAA-AAAA")).ErrorMessage);
         }
 
         [TestMethod]

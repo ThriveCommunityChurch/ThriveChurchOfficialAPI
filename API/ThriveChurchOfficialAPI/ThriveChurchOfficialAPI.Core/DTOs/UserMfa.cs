@@ -5,7 +5,7 @@ using System;
 namespace ThriveChurchOfficialAPI.Core
 {
     /// <summary>
-    /// Two-factor login for one user. It only exists while two-factor login is on.
+    /// Two-factor login for one user. Once it's off, the secret and codes are erased.
     /// Kept out of <see cref="User"/> so older API versions can still read their users
     /// </summary>
     public class UserMfa
@@ -16,6 +16,11 @@ namespace ThriveChurchOfficialAPI.Core
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
         public string UserId { get; set; }
+
+        /// <summary>
+        /// Whether two-factor login is on
+        /// </summary>
+        public bool IsActive { get; set; } = true;
 
         /// <summary>
         /// The authenticator app's secret, encrypted

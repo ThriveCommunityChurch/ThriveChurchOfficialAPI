@@ -87,7 +87,7 @@ namespace AdminUserCreator
 
             var (codes, hashes) = RecoveryCodes.Create();
             var result = await _database.GetCollection<UserMfa>("UserMfa").UpdateOneAsync(
-                m => m.UserId == user.Id, Builders<UserMfa>.Update.Set(m => m.RecoveryCodeHashes, hashes));
+                m => m.UserId == user.Id && m.IsActive, Builders<UserMfa>.Update.Set(m => m.RecoveryCodeHashes, hashes));
 
             if (result.MatchedCount == 0)
             {

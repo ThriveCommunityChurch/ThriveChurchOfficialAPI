@@ -62,11 +62,13 @@ namespace ThriveChurchOfficialAPI.Controllers
         [ProducesResponseType(typeof(MfaSetupResponse), 200)]
         public ActionResult<MfaSetupResponse> Setup()
         {
-            return _mfaService.CreateSetup(User.FindFirst("username")?.Value ?? "admin");
+            var response = _mfaService.CreateSetup(User.FindFirst("username")?.Value ?? "admin");
+            return response.HasErrors ? Refused(response.ErrorMessage) : response.Result;
         }
 
         /// <summary>
-        /// Turn on two-factor login. The user's other sessions end
+        /// Turn on two-factor login. The user's other sessions can't be renewed,
+        /// but keep working until their access token expires
         /// </summary>
         /// <param name="request">The secret, and a code from the app</param>
         /// <response code="200">OK - Returns recovery codes and a new session</response>
