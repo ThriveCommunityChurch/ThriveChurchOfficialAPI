@@ -383,6 +383,8 @@ namespace ThriveChurchOfficialAPI
             services.AddTransient(typeof(IRefreshTokenRepository), typeof(RefreshTokenRepository));
             services.AddTransient(typeof(IAuthenticationService), typeof(AuthenticationService));
             services.AddTransient(typeof(IJwtService), typeof(JwtService));
+            services.AddTransient(typeof(IMfaRepository), typeof(MfaRepository));
+            services.AddTransient(typeof(IMfaService), typeof(MfaService));
 
             // Events services
             services.AddTransient(typeof(IEventsRepository), typeof(EventsRepository));

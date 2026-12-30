@@ -28,6 +28,21 @@ namespace ThriveChurchOfficialAPI.Core.Constants
         public const string InvalidRequest = "Invalid request";
 
         /// <summary>
+        /// Two-factor messages. Only someone with the right password sees them, so they can be specific
+        /// </summary>
+        public const string MfaCodeNeeded = "Enter your two-factor code";
+        public const string MfaSetupNeeded = "Set up two-factor login to continue";
+        public const string MfaWrongCode = "Wrong code";
+        public const string MfaCodeUsed = "That code was already used. Wait for the next one.";
+        public const string MfaAppCodesBroken = "App codes can't be checked right now. Use a recovery code.";
+        public const string MfaTooManyCodes = "Too many wrong app codes. Use a recovery code, or try again in";
+        public const string MfaInvalidSecret = "Not a valid setup secret";
+        public const string MfaAlreadyOn = "Two-factor login is already on";
+        public const string MfaOff = "Two-factor login is off";
+        public const string MfaIsRequired = "Two-factor login is required for every account, so it can't be turned off";
+        public const string MfaUnavailable = "Two-factor login isn't available right now. Please try again.";
+
+        /// <summary>
         /// Success messages (these are safe to be specific)
         /// </summary>
         public const string LoginSuccessful = "Login successful";

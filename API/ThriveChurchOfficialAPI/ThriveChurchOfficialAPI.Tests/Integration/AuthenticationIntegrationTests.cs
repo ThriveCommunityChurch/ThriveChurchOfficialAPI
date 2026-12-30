@@ -11,6 +11,7 @@ using ThriveChurchOfficialAPI.Core;
 using ThriveChurchOfficialAPI.Core.Constants;
 using ThriveChurchOfficialAPI.Repositories;
 using ThriveChurchOfficialAPI.Services;
+using ThriveChurchOfficialAPI.Tests.Services;
 
 namespace ThriveChurchOfficialAPI.Tests.Integration
 {
@@ -53,7 +54,7 @@ namespace ThriveChurchOfficialAPI.Tests.Integration
             _mockHttpContext.Setup(c => c.Connection).Returns(_mockConnectionInfo.Object);
 
             _jwtService = new JwtService(Options.Create(_jwtSettings));
-            _authenticationService = new AuthenticationService(_mockUserRepository.Object, _jwtService, _mockRefreshTokenRepository.Object, _mockLogger.Object);
+            _authenticationService = new AuthenticationService(_mockUserRepository.Object, _jwtService, _mockRefreshTokenRepository.Object, MfaServiceTests.Create(new InMemoryMfaRepository()), _mockLogger.Object);
 
             // Setup test user with real BCrypt hash
             var passwordHash = BCrypt.Net.BCrypt.HashPassword(_testPassword);
