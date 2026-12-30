@@ -20,7 +20,7 @@ namespace ThriveChurchOfficialAPI.Tests.Services
 
         public Task<SystemResponse<bool>> AddAsync(UserMfa mfa) => Run(() => Users.TryAdd(mfa.UserId, mfa));
 
-        public Task<SystemResponse<bool>> DeleteAsync(string userId) => Run(() => Users.Remove(userId));
+        public Task<SystemResponse<bool>> TurnOffAsync(string userId) => Run(() => Users.Remove(userId));
 
         public Task<SystemResponse<DateTime?>> CountCodeTryAsync(string userId) => Run(() =>
         {
@@ -60,6 +60,23 @@ namespace ThriveChurchOfficialAPI.Tests.Services
             user.CodesLockedUntil = found ? null : user.CodesLockedUntil;
             return found;
         });
+
+        public bool ReplaceFails { get; set; }
+
+        public Task<SystemResponse<bool>> UseRecoveryCodeForNewOnesAsync(string userId, string hash, string[] newHashes)
+        {
+            if (ReplaceFails)
+            {
+                return Task.FromResult(new SystemResponse<bool>(true, "down", new TimeoutException()));
+            }
+
+            return Run(() =>
+            {
+                var found = Users[userId].RecoveryCodeHashes.Contains(hash);
+                Users[userId].RecoveryCodeHashes = found ? newHashes : Users[userId].RecoveryCodeHashes;
+                return found;
+            });
+        }
 
         public Task<SystemResponse<bool>> ReplaceRecoveryCodesAsync(string userId, string[] hashes) => Run(() =>
         {

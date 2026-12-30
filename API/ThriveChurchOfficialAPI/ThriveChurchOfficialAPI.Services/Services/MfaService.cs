@@ -65,18 +65,18 @@ namespace ThriveChurchOfficialAPI.Services
         }
 
         /// <inheritdoc />
-        public MfaSetupResponse CreateSetup(string username)
+        public SystemResponse<MfaSetupResponse> CreateSetup(string username)
         {
             var secret = Base32Encoding.ToString(RandomNumberGenerator.GetBytes(SecretBytes)).TrimEnd('=');
             var issuer = Uri.EscapeDataString(Issuer);
             var uri = $"otpauth://totp/{issuer}:{Uri.EscapeDataString(username)}?secret={secret}&issuer={issuer}";
             var png = PngByteQRCodeHelper.GetQRCode(uri, QRCodeGenerator.ECCLevel.M, 6);
 
-            return new MfaSetupResponse
+            return new SystemResponse<MfaSetupResponse>(new MfaSetupResponse
             {
                 Secret = secret,
                 QrCode = "data:image/png;base64," + Convert.ToBase64String(png)
-            };
+            }, "Success");
         }
 
         /// <inheritdoc />
@@ -131,9 +131,8 @@ namespace ThriveChurchOfficialAPI.Services
                 return new SystemResponse<string>(true, AuthenticationMessages.MfaOff);
             }
 
-            // Six digits are an app code, anything else is a recovery code
             var typed = WithoutSpaces(code);
-            var error = typed.Length == 6 && typed.All(char.IsAsciiDigit)
+            var error = IsAppCode(typed)
                 ? await CheckAppCodeAsync(mfa.Result, typed)
                 : await CheckRecoveryCodeAsync(userId, typed);
 
@@ -162,8 +161,8 @@ namespace ThriveChurchOfficialAPI.Services
                 return check;
             }
 
-            var deleted = await _mfaRepository.DeleteAsync(userId);
-            if (deleted.HasErrors)
+            var off = await _mfaRepository.TurnOffAsync(userId);
+            if (off.HasErrors)
             {
                 return new SystemResponse<string>(true, AuthenticationMessages.MfaUnavailable);
             }
@@ -175,17 +174,15 @@ namespace ThriveChurchOfficialAPI.Services
         /// <inheritdoc />
         public async Task<SystemResponse<string[]>> ReplaceRecoveryCodesAsync(string userId, string code)
         {
-            var check = await CheckCodeAsync(userId, code);
-            if (check.HasErrors)
-            {
-                return new SystemResponse<string[]>(true, check.ErrorMessage);
-            }
-
             var (codes, hashes) = RecoveryCodes.Create();
-            var replaced = await _mfaRepository.ReplaceRecoveryCodesAsync(userId, hashes);
-            if (replaced.HasErrors || !replaced.Result)
+            var typed = WithoutSpaces(code);
+            var error = IsAppCode(typed)
+                ? await ReplaceWithAppCodeAsync(userId, typed, hashes)
+                : await ReplaceWithRecoveryCodeAsync(userId, typed, hashes);
+
+            if (error != null)
             {
-                return new SystemResponse<string[]>(true, AuthenticationMessages.MfaUnavailable);
+                return new SystemResponse<string[]>(true, error);
             }
 
             _logger.LogInformation("Recovery codes replaced for user: {UserId}", userId);
@@ -209,6 +206,40 @@ namespace ThriveChurchOfficialAPI.Services
 
             _logger.LogInformation("Two-factor login required for every account: {Required}, set by user: {UserId}", required, userId);
             return new SystemResponse<string>(userId, "Success");
+        }
+
+        private async Task<string> ReplaceWithAppCodeAsync(string userId, string code, string[] hashes)
+        {
+            var check = await CheckCodeAsync(userId, code);
+            if (check.HasErrors)
+            {
+                return check.ErrorMessage;
+            }
+
+            var replaced = await _mfaRepository.ReplaceRecoveryCodesAsync(userId, hashes);
+            return replaced.HasErrors || !replaced.Result ? AuthenticationMessages.MfaUnavailable : null;
+        }
+
+        private async Task<string> ReplaceWithRecoveryCodeAsync(string userId, string code, string[] hashes)
+        {
+            var mfa = await _mfaRepository.GetAsync(userId);
+            if (mfa.HasErrors)
+            {
+                return AuthenticationMessages.MfaUnavailable;
+            }
+
+            if (mfa.Result == null)
+            {
+                return AuthenticationMessages.MfaOff;
+            }
+
+            var replaced = await _mfaRepository.UseRecoveryCodeForNewOnesAsync(userId, RecoveryCodes.Hash(code), hashes);
+            if (replaced.HasErrors)
+            {
+                return AuthenticationMessages.MfaUnavailable;
+            }
+
+            return replaced.Result ? null : AuthenticationMessages.MfaWrongCode;
         }
 
         private async Task<string> CheckAppCodeAsync(UserMfa mfa, string code)
@@ -263,6 +294,9 @@ namespace ThriveChurchOfficialAPI.Services
             _logger.LogInformation("Recovery code used by user: {UserId}", userId);
             return null;
         }
+
+        // Six digits are an app code, anything else is a recovery code
+        private static bool IsAppCode(string typed) => typed.Length == 6 && typed.All(char.IsAsciiDigit);
 
         private static bool TryMatch(byte[] secret, string code, out long step) =>
             new Totp(secret).VerifyTotp(code, out step, Window);

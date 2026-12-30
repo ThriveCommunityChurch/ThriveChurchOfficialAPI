@@ -23,6 +23,8 @@ namespace ThriveChurchOfficialAPI.Tests.Services
         private readonly Mock<IUserRepository> _users = new();
         private readonly Mock<IRefreshTokenRepository> _tokens = new();
         private readonly InMemoryMfaRepository _storage = new();
+        private readonly RefreshToken _old = new() { Id = "1", ExpiresAt = DateTime.UtcNow.AddDays(1) };
+        private RefreshToken _created;
         private readonly HttpContext _context = new DefaultHttpContext();
         private readonly User _user = new() { Id = "507f1f77bcf86cd799439011", Username = "testuser", PasswordHash = PasswordHash };
         private MfaService _mfa;
@@ -39,10 +41,11 @@ namespace ThriveChurchOfficialAPI.Tests.Services
             _users.Setup(r => r.GetUserByIdAsync(_user.Id)).ReturnsAsync(new SystemResponse<User>(_user, "ok"));
             _users.Setup(r => r.RecordFailedLoginAttemptAsync(_user.Id)).ReturnsAsync(new SystemResponse<User>(_user, "ok"));
             _tokens.Setup(r => r.CreateRefreshTokenAsync(It.IsAny<RefreshToken>()))
+                .Callback<RefreshToken>(t => _created = t)
                 .ReturnsAsync(new SystemResponse<RefreshToken>(new RefreshToken(), "ok"));
             _tokens.Setup(r => r.RevokeAllUserTokensAsync(_user.Id, It.IsAny<string>())).ReturnsAsync(new SystemResponse<int>(1, "ok"));
-            _tokens.Setup(r => r.GetRefreshTokenAsync("old")).ReturnsAsync(new SystemResponse<RefreshToken>(
-                new RefreshToken { Id = "1", UserId = _user.Id, ExpiresAt = DateTime.UtcNow.AddDays(1) }, "ok"));
+            _old.UserId = _user.Id;
+            _tokens.Setup(r => r.GetRefreshTokenAsync("old")).ReturnsAsync(() => new SystemResponse<RefreshToken>(_old, "ok"));
 
             _mfa = MfaServiceTests.Create(_storage);
             _service = new AuthenticationService(_users.Object, jwt.Object, _tokens.Object, _mfa, NullLogger<AuthenticationService>.Instance);
@@ -50,7 +53,7 @@ namespace ThriveChurchOfficialAPI.Tests.Services
 
         private async Task<(string Secret, string[] RecoveryCodes)> TurnOnAsync()
         {
-            var secret = _mfa.CreateSetup(_user.Username).Secret;
+            var secret = _mfa.CreateSetup(_user.Username).Result.Secret;
             return (secret, (await _mfa.EnableAsync(_user.Id, secret, MfaServiceTests.AppCode(secret, -1))).Result);
         }
 
@@ -79,6 +82,7 @@ namespace ThriveChurchOfficialAPI.Tests.Services
             Assert.AreEqual("token", response.Result.Token);
             Assert.IsFalse(response.Result.MfaRequired);
             Assert.IsNull(response.Result.MfaSetup);
+            Assert.IsFalse(_created.PassedMfa);
         }
 
         [TestMethod]
@@ -125,6 +129,7 @@ namespace ThriveChurchOfficialAPI.Tests.Services
 
             Assert.AreEqual("token", response.Result.Token);
             Assert.IsNull(response.Result.RecoveryCodes);
+            Assert.IsTrue(_created.PassedMfa);
             _users.Verify(r => r.ResetFailedLoginAttemptsAsync(_user.Id), Times.Once);
         }
 
@@ -164,7 +169,7 @@ namespace ThriveChurchOfficialAPI.Tests.Services
         public async Task Login_On_ASetupSecretCannotReplaceTheRealOne()
         {
             await TurnOnAsync();
-            var mine = _mfa.CreateSetup("attacker").Secret;
+            var mine = _mfa.CreateSetup("attacker").Result.Secret;
 
             var response = await LoginAsync(MfaServiceTests.AppCode(mine), mine);
 
@@ -175,7 +180,7 @@ namespace ThriveChurchOfficialAPI.Tests.Services
         [TestMethod]
         public async Task Login_Off_IgnoresASetupSecret()
         {
-            var secret = _mfa.CreateSetup("x").Secret;
+            var secret = _mfa.CreateSetup("x").Result.Secret;
 
             var response = await LoginAsync(MfaServiceTests.AppCode(secret), secret);
 
@@ -184,12 +189,17 @@ namespace ThriveChurchOfficialAPI.Tests.Services
         }
 
         [TestMethod]
-        [DataRow(false, false, true)]
-        [DataRow(false, true, false)]
-        [DataRow(true, false, true)]
-        [DataRow(true, true, true)]
-        public async Task Refresh_StopsOnlyWhenRequiredAndOff(bool on, bool required, bool works)
+        [DataRow(false, false, false, true)]
+        [DataRow(false, false, true, true)]
+        [DataRow(false, true, false, false)]
+        [DataRow(false, true, true, false)]
+        [DataRow(true, false, false, false)]
+        [DataRow(true, false, true, true)]
+        [DataRow(true, true, false, false)]
+        [DataRow(true, true, true, true)]
+        public async Task Refresh_NeedsASessionThatPassed_OnceOnOrRequired(bool on, bool required, bool passed, bool works)
         {
+            _old.PassedMfa = passed;
             if (on)
             {
                 await TurnOnAsync();
@@ -200,12 +210,52 @@ namespace ThriveChurchOfficialAPI.Tests.Services
 
             Assert.AreEqual(works, !response.HasErrors, response.ErrorMessage);
             _tokens.Verify(r => r.MarkTokenAsUsedAsync("1", It.IsAny<string>()), works ? Times.Once : Times.Never);
+            Assert.AreEqual(works ? passed : null, _created?.PassedMfa);
+        }
+
+        [TestMethod]
+        public async Task Enable_RevokeFails_OldSessionStillCannotRefresh()
+        {
+            _tokens.Setup(r => r.RevokeAllUserTokensAsync(_user.Id, It.IsAny<string>())).ReturnsAsync(new SystemResponse<int>(true, "down"));
+            var secret = _mfa.CreateSetup(_user.Username).Result.Secret;
+
+            var enabled = await _service.EnableMfaAsync(_context, _user.Id,
+                new EnableMfaRequest { Secret = secret, Code = MfaServiceTests.AppCode(secret) });
+            Assert.AreEqual(10, enabled.Result.RecoveryCodes.Length);
+            Assert.IsTrue(_created.PassedMfa);
+
+            var refreshed = await _service.RefreshTokenAsync(_context, new RefreshTokenRequest { RefreshToken = "old" });
+            Assert.IsTrue(refreshed.HasErrors);
+        }
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public async Task TurnedOnDuringALoginOrRefresh_ThatSessionCannotRefresh(bool refresh)
+        {
+            // Turns it on after the status was read and before the new token is stored
+            _tokens.Setup(r => r.CreateRefreshTokenAsync(It.IsAny<RefreshToken>())).Returns<RefreshToken>(async token =>
+            {
+                await TurnOnAsync();
+                _created = token;
+                return new SystemResponse<RefreshToken>(token, "ok");
+            });
+
+            var session = refresh
+                ? await _service.RefreshTokenAsync(_context, new RefreshTokenRequest { RefreshToken = "old" })
+                : await LoginAsync();
+            Assert.AreEqual("token", session.Result.Token);
+
+            _created.Id = "2";
+            _tokens.Setup(r => r.GetRefreshTokenAsync("refresh")).ReturnsAsync(new SystemResponse<RefreshToken>(_created, "ok"));
+            var next = await _service.RefreshTokenAsync(_context, new RefreshTokenRequest { RefreshToken = "refresh" });
+            Assert.IsTrue(next.HasErrors);
         }
 
         [TestMethod]
         public async Task Enable_EndsOtherSessionsAndStartsANewOne()
         {
-            var secret = _mfa.CreateSetup(_user.Username).Secret;
+            var secret = _mfa.CreateSetup(_user.Username).Result.Secret;
 
             var response = await _service.EnableMfaAsync(_context, _user.Id,
                 new EnableMfaRequest { Secret = secret, Code = MfaServiceTests.AppCode(secret) });
@@ -229,7 +279,7 @@ namespace ThriveChurchOfficialAPI.Tests.Services
             {
                 create.ReturnsAsync(new SystemResponse<RefreshToken>(true, "down"));
             }
-            var secret = _mfa.CreateSetup(_user.Username).Secret;
+            var secret = _mfa.CreateSetup(_user.Username).Result.Secret;
 
             var response = await _service.EnableMfaAsync(_context, _user.Id,
                 new EnableMfaRequest { Secret = secret, Code = MfaServiceTests.AppCode(secret) });
