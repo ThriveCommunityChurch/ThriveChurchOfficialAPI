@@ -332,6 +332,7 @@ namespace ThriveChurchOfficialAPI.Tests.Integration
                         services.AddSingleton(_configService.Object);
                         services.AddSingleton(_userRepository.Object);
                         services.AddSingleton(_refreshTokenRepository.Object);
+                        services.AddSingleton<IMfaRepository>(new Services.InMemoryMfaRepository());
                     }));
                 status = await send(factory.Server);
             }

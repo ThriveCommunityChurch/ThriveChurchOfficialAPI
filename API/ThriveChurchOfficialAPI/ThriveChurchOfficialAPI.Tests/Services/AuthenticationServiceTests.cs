@@ -40,7 +40,7 @@ namespace ThriveChurchOfficialAPI.Tests.Services
             _mockConnectionInfo.Setup(c => c.RemoteIpAddress).Returns(IPAddress.Parse("192.168.1.100"));
             _mockHttpContext.Setup(c => c.Connection).Returns(_mockConnectionInfo.Object);
 
-            _authenticationService = new AuthenticationService(_mockUserRepository.Object, _mockJwtService.Object, _mockRefreshTokenRepository.Object, _mockLogger.Object);
+            _authenticationService = new AuthenticationService(_mockUserRepository.Object, _mockJwtService.Object, _mockRefreshTokenRepository.Object, MfaServiceTests.Create(new InMemoryMfaRepository()), _mockLogger.Object);
 
             // Create test password hash
             _testPasswordHash = BCrypt.Net.BCrypt.HashPassword(_testPassword);

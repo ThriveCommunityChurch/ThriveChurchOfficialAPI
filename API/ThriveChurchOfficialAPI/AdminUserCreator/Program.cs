@@ -9,7 +9,8 @@ using ThriveChurchOfficialAPI.Core.Utilities;
 namespace AdminUserCreator
 {
     /// <summary>
-    /// Console application to create admin users for the Thrive Church API
+    /// Console application to create admin users for the Thrive Church API.
+    /// "recovery-codes USERNAME" replaces a locked-out user's two-factor recovery codes instead
     /// </summary>
     class Program
     {
@@ -18,6 +19,12 @@ namespace AdminUserCreator
 
         static async Task Main(string[] args)
         {
+            if (args.Length > 0)
+            {
+                Environment.ExitCode = await ReplaceRecoveryCodes(args);
+                return;
+            }
+
             Console.WriteLine("=== Thrive Church API - Admin User Creator ===");
             Console.WriteLine();
 
@@ -54,6 +61,47 @@ namespace AdminUserCreator
             Console.WriteLine();
             Console.WriteLine("Press any key to exit...");
             Console.ReadKey();
+        }
+
+        /// <summary>
+        /// Print ten new recovery codes for a user who lost their app and their codes
+        /// </summary>
+        /// <returns>Exit code</returns>
+        private static async Task<int> ReplaceRecoveryCodes(string[] args)
+        {
+            if (args.Length != 2 || args[0] != "recovery-codes")
+            {
+                Console.Error.WriteLine("Usage: AdminUserCreator recovery-codes USERNAME");
+                return 2;
+            }
+
+            LoadConfiguration();
+            ConnectToDatabase();
+
+            var user = await _database.GetCollection<User>("Users").Find(u => u.Username == args[1]).FirstOrDefaultAsync();
+            if (user == null)
+            {
+                Console.Error.WriteLine($"No user named '{args[1]}'");
+                return 1;
+            }
+
+            var (codes, hashes) = RecoveryCodes.Create();
+            var result = await _database.GetCollection<UserMfa>("UserMfa").UpdateOneAsync(
+                m => m.UserId == user.Id && m.IsActive, Builders<UserMfa>.Update.Set(m => m.RecoveryCodeHashes, hashes));
+
+            if (result.MatchedCount == 0)
+            {
+                Console.Error.WriteLine("Two-factor login is off for this user, so there are no recovery codes");
+                return 1;
+            }
+
+            Console.WriteLine($"New recovery codes for {args[1]}. The old ones no longer work:");
+            foreach (var code in codes)
+            {
+                Console.WriteLine(code);
+            }
+
+            return 0;
         }
 
         /// <summary>

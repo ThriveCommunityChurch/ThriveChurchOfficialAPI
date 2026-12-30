@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
 using ThriveChurchOfficialAPI.Core;
@@ -28,11 +29,13 @@ namespace ThriveChurchOfficialAPI.Controllers
         /// <summary>
         /// Authenticate user and generate JWT token
         /// </summary>
-        /// <param name="request">Login request with username/email and password</param>
+        /// <param name="request">Login request with username/email and password, plus a two-factor code when asked for one</param>
         /// <returns>JWT token and user information if successful</returns>
-        /// <response code="200">OK - Returns JWT token and user info</response>
+        /// <response code="200">OK - Returns JWT token and user info, or the two-factor step that is left</response>
         /// <response code="400">Bad Request - Invalid credentials or validation error</response>
         /// <response code="401">Unauthorized - Authentication failed</response>
+        /// <response code="429">Too Many Requests - Too many wrong app codes</response>
+        /// <response code="503">Service Unavailable - Two-factor login can't be checked</response>
         [Produces("application/json")]
         [HttpPost("login")]
         [ProducesResponseType(typeof(LoginResponse), 200)]
@@ -56,7 +59,7 @@ namespace ThriveChurchOfficialAPI.Controllers
                     return Unauthorized(new { message = response.ErrorMessage });
                 }
                 
-                return BadRequest(new { message = response.ErrorMessage });
+                return MfaController.Refused(response.ErrorMessage, StatusCodes.Status401Unauthorized);
             }
 
             return Ok(response.Result);
