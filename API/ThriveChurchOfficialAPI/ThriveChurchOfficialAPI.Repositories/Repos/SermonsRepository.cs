@@ -17,7 +17,6 @@ namespace ThriveChurchOfficialAPI.Repositories
     public class SermonsRepository : RepositoryBase<SermonSeries>, ISermonsRepository
     {
         private readonly IMongoCollection<SermonSeries> _sermonsCollection;
-        private readonly IMongoCollection<LiveSermons> _livestreamCollection;
         private readonly IMongoCollection<SermonMessage> _messagesCollection;
 
         /// <summary>
@@ -28,7 +27,6 @@ namespace ThriveChurchOfficialAPI.Repositories
             : base(Configuration)
         {
             _sermonsCollection = DB.GetCollection<SermonSeries>("Series");
-            _livestreamCollection = DB.GetCollection<LiveSermons>("Livestream");
             _messagesCollection = DB.GetCollection<SermonMessage>("Messages");
         }
 
@@ -292,130 +290,6 @@ namespace ThriveChurchOfficialAPI.Repositories
             var updateResponse = await _sermonsCollection.UpdateOneAsync(filter, update);
 
             return timestamp;
-        }
-
-        /// <summary>
-        /// Returns all Sermon Series' from MongoDB - including active sermon series'
-        /// </summary>
-        /// <returns></returns>
-        public async Task<LiveSermons> GetLiveSermons()
-        {
-            var documents = await _livestreamCollection.Find(_ => true).FirstOrDefaultAsync();
-            return documents;
-        }
-
-        /// <summary>
-        /// Updates the LiveStreaming object in Mongo
-        /// </summary>
-        /// <param name="request"></param>
-        /// <returns></returns>
-        public async Task<SystemResponse<LiveSermons>> UpdateLiveSermons(LiveSermons request)
-        {
-            if (!IsValidObjectId(request.Id))
-            {
-                return new SystemResponse<LiveSermons>(true, string.Format(SystemMessages.UnableToFindPropertyForId, "Live Sermon", request.Id));
-            }
-
-            var document = await _livestreamCollection.FindOneAndUpdateAsync(
-                    Builders<LiveSermons>.Filter
-                        .Eq(l => l.Id, request.Id),
-                    Builders<LiveSermons>.Update
-                    .Set(l => l.LastUpdated, DateTime.UtcNow)
-                    .Set(l => l.IsLive, request.IsLive)
-                    .Set(l => l.SpecialEventTimes, request.SpecialEventTimes)
-                    .Set(l => l.NextLive, request.NextLive)
-                    .Set(l => l.ExpirationTime, request.ExpirationTime.ToUniversalTime())
-                );
-
-            if (document == null || document == default(LiveSermons))
-            {
-                return new SystemResponse<LiveSermons>(true, string.Format(SystemMessages.UnableToUpdatePropertyForId, "Live Sermon", request.Id));
-            }
-
-            // get the object again because it's not updated in memory
-            var updatedDocument = await _livestreamCollection.FindAsync(
-                    Builders<LiveSermons>.Filter.Eq(l => l.Id, request.Id));
-
-            var response = updatedDocument.FirstOrDefault();
-
-            if (response == null || response == default(LiveSermons))
-            {
-                return new SystemResponse<LiveSermons>(true, string.Format(SystemMessages.UnableToUpdatePropertyForId, "Live Sermon", request.Id));
-            }
-
-            return new SystemResponse<LiveSermons>(response, "Success!");
-        }
-
-        /// <summary>
-        /// Updates the LiveStreaming object in Mongo
-        /// </summary>
-        /// <param name="request"></param>
-        /// <returns></returns>
-        public async Task<LiveSermons> GoLive(LiveSermonsUpdateRequest request)
-        {
-            // get the live sermon, we will only ever have 1 object in this collection
-            var liveObject = await GetLiveSermons();
-
-            var document = await _livestreamCollection.FindOneAndUpdateAsync(
-                    Builders<LiveSermons>.Filter
-                        .Eq(l => l.Id, liveObject.Id),
-                    Builders<LiveSermons>.Update
-                    .Set(l => l.LastUpdated, DateTime.UtcNow)
-                    .Set(l => l.IsLive, true)
-                    .Set(l => l.SpecialEventTimes, null)
-                    .Set(l => l.ExpirationTime, request.ExpirationTime.Value.ToUniversalTime())
-                );
-
-            if (document == null || document == default(LiveSermons))
-            {
-                // something bad happened here
-                return null;
-            }
-
-            // get the object again because it's not updated in memory
-            var updatedDocument = await _livestreamCollection.FindAsync(
-                    Builders<LiveSermons>.Filter.Eq(l => l.Id, liveObject.Id));
-
-            var response = updatedDocument.FirstOrDefault();
-
-            if (response == null || response == default(LiveSermons))
-            {
-                // something bad happened here
-                return null;
-            }
-
-            return response;
-        }
-
-        /// <summary>
-        /// Update LiveSermons to inactive once the stream has concluded
-        /// </summary>
-        /// <returns></returns>
-        public async Task<SystemResponse<LiveSermons>> UpdateLiveSermonsInactive(DateTime? nextLive = null)
-        {
-            var liveSermonsResponse = await GetLiveSermons();
-            if (liveSermonsResponse == null || liveSermonsResponse == default(LiveSermons))
-            {
-                // something bad happened here
-                return new SystemResponse<LiveSermons>(true, "Error getting live sermons.");
-            }
-
-            // make the change to reflect that this sermon was just updated
-            liveSermonsResponse.IsLive = false;
-            liveSermonsResponse.SpecialEventTimes = null;
-
-            if (nextLive.HasValue && nextLive.Value.Kind == DateTimeKind.Utc)
-            {
-                liveSermonsResponse.NextLive = nextLive;
-            }
-
-            var updatedLiveSermon = await UpdateLiveSermons(liveSermonsResponse);
-            if (updatedLiveSermon.HasErrors)
-            {
-                return new SystemResponse<LiveSermons>(true, updatedLiveSermon.ErrorMessage);
-            }
-
-            return updatedLiveSermon;
         }
 
         /// <summary>
