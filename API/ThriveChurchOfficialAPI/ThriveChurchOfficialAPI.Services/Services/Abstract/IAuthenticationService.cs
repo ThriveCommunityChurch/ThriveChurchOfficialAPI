@@ -24,6 +24,14 @@ namespace ThriveChurchOfficialAPI.Services
         Task<SystemResponse<LoginResponse>> RefreshTokenAsync(HttpContext webRequest, RefreshTokenRequest request);
 
         /// <summary>
+        /// Turn on two-factor login for a signed-in user
+        /// </summary>
+        /// <param name="userId">The signed-in user</param>
+        /// <param name="request">The setup secret and a code from the app</param>
+        /// <returns>Recovery codes and a new session. The user's other sessions end</returns>
+        Task<SystemResponse<LoginResponse>> EnableMfaAsync(HttpContext webRequest, string userId, EnableMfaRequest request);
+
+        /// <summary>
         /// Validate user credentials against stored password hash
         /// </summary>
         /// <param name="user">User from database</param>

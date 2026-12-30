@@ -226,3 +226,17 @@ You will need to make sure you have the following settings in your `AppSettings.
 
 The API uses JWT (JSON Web Token) authentication for all endpoints that modify data (POST, PUT, DELETE). GET endpoints remain public for read-only access.
 
+### Two-factor login
+
+Users can add an authenticator app to their login. It's optional until an admin requires it for every account. After that, an account without it has to set it up at its next login, and nobody can turn it off.
+
+- **Login:** `POST /api/authentication/login` with a correct password returns `MfaRequired: true` when a code is needed. Send the same request again with `Code`. If two-factor login is required but not set up, it returns `MfaSetup` instead. Send `Code` and `MfaSetupSecret` to finish.
+- **Settings:** `/api/authentication/mfa` has the status, setup, enable, disable, recovery codes and the requirement for every account.
+- **Wrong codes:** ten wrong app codes lock app codes for that user for 15 minutes, then longer each time. Recovery codes still work.
+- **Storage:** app secrets are encrypted with a key derived from `JWT:SecretKey`. Changing that key breaks app codes, but recovery codes keep working.
+- **Locked out:** if a user has lost both their app and their recovery codes, run this in `AdminUserCreator` with its `appsettings.json` in place. It prints ten new recovery codes:
+
+  ```bash
+  dotnet run -- recovery-codes USERNAME
+  ```
+
